@@ -20,15 +20,48 @@ void inicializarDispositivos() {
 }
 
 /**
+ * Retorna 1 se o PID já está na fila de espera do dispositivo.
+ */
+static int estaNaFila(Dispositivo *d, int pid) {
+    for (int i = 0; i < d->num_espera; i++) {
+        if (d->fila_espera[i] == pid) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/**
  * Solicita um dispositivo para um processo.
  * Se livre, ocupa; se ocupado, adiciona à fila de espera.
+ * Retorna 1 se o pedido foi aceito (obteve o dispositivo ou entrou na fila),
+ * 0 se foi recusado.
  */
-void solicitarDispositivo(int pid, int id_dispositivo) {
+int solicitarDispositivo(int pid, int id_dispositivo) {
     if (id_dispositivo < 0 || id_dispositivo >= NUM_DISPOSITIVOS) {
         printf("Dispositivo invalido.\n");
-        return;
+        return 0;
     }
+    Processo *p;
+    if (!obterProcessoPorPID(pid, &p)) {
+        printf("Processo %d nao encontrado.\n", pid);
+        return 0;
+    }
+    if (p->estado == TERMINATED) {
+        printf("Processo %d ja foi encerrado.\n", pid);
+        return 0;
+    }
+
     Dispositivo *d = &dispositivos[id_dispositivo];
+    if (d->ocupado && d->pid_utilizador == pid) {
+        printf("Processo %d ja esta usando o %s.\n", pid, d->nome);
+        return 0;
+    }
+    if (estaNaFila(d, pid)) {
+        printf("Processo %d ja esta na fila de espera do %s.\n", pid, d->nome);
+        return 0;
+    }
+
     if (d->ocupado == 0) {
         d->ocupado = 1;
         d->pid_utilizador = pid;
@@ -39,9 +72,11 @@ void solicitarDispositivo(int pid, int id_dispositivo) {
             d->fila_espera[d->num_espera++] = pid;
             printf("Processo %d adicionado a fila de espera do %s.\n", pid, d->nome);
         } else {
-            printf("Fila de espera do %s está cheia.\n", d->nome);
+            printf("Fila de espera do %s esta cheia.\n", d->nome);
+            return 0;
         }
     }
+    return 1;
 }
 
 /**
@@ -69,11 +104,35 @@ void liberarDispositivo(int id_dispositivo) {
         d->num_espera--;
         d->pid_utilizador = novo_pid;
         // Permanece ocupado
-        printf("Dispositivo %s agora a utilizado pelo processo %d (fila).\n", d->nome, novo_pid);
+        printf("Dispositivo %s agora e utilizado pelo processo %d (fila).\n", d->nome, novo_pid);
     } else {
         d->ocupado = 0;
         d->pid_utilizador = 0;
         printf("Dispositivo %s esta livre.\n", d->nome);
+    }
+}
+
+/**
+ * Tira o processo de todas as filas de espera e libera os dispositivos
+ * que ele estava usando (passando cada um ao próximo da fila, se houver).
+ * Usado quando o processo é encerrado.
+ */
+void liberarDispositivosDoProcesso(int pid) {
+    for (int i = 0; i < NUM_DISPOSITIVOS; i++) {
+        Dispositivo *d = &dispositivos[i];
+
+        // Remove o PID da fila de espera, mantendo a ordem dos demais
+        int k = 0;
+        for (int j = 0; j < d->num_espera; j++) {
+            if (d->fila_espera[j] != pid) {
+                d->fila_espera[k++] = d->fila_espera[j];
+            }
+        }
+        d->num_espera = k;
+
+        if (d->ocupado && d->pid_utilizador == pid) {
+            liberarDispositivo(i);
+        }
     }
 }
 

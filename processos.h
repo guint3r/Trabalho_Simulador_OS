@@ -27,9 +27,11 @@ extern int num_processos;
 extern int proximo_pid;
 
 void inicializarProcessos();
-int criarProcesso(char *nome, int prioridade, int tempo_exec);
+int criarProcesso(const char *nome, int prioridade, int tempo_exec);
 int encerrarProcesso(int pid);
 int alterarEstadoProcesso(int pid, EstadoProcesso novo_estado);
+void finalizarProcesso(Processo *p);
+const char *nomeEstado(EstadoProcesso estado);
 void exibirProcessos();
 int obterProcessoPorPID(int pid, Processo **p);
 

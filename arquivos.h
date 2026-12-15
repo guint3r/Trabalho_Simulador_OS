@@ -13,9 +13,9 @@ extern Arquivo arquivos[MAX_ARQUIVOS];
 extern int num_arquivos;
 
 void inicializarArquivos();
-void criarArquivo(char *nome, int tamanho);
-void removerArquivo(char *nome);
+int criarArquivo(const char *nome, int tamanho);
+void removerArquivo(const char *nome);
 void listarArquivos();
-void buscarArquivo(char *nome);
+void buscarArquivo(const char *nome);
 
 #endif

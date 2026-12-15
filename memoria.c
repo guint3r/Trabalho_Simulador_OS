@@ -40,19 +40,29 @@ static void mesclarBlocos() {
 
 /**
  * Aloca memória para um processo usando First Fit.
+ * Só aloca para processos que existem e ainda não foram encerrados.
  * Retorna 1 se bem-sucedido, 0 caso contrário.
  */
-void alocarMemoria(int pid, int tamanho) {
+int alocarMemoria(int pid, int tamanho) {
+    Processo *p;
+    if (!obterProcessoPorPID(pid, &p)) {
+        printf("Processo %d nao encontrado.\n", pid);
+        return 0;
+    }
+    if (p->estado == TERMINATED) {
+        printf("Processo %d ja foi encerrado.\n", pid);
+        return 0;
+    }
     if (tamanho <= 0) {
-        printf("Tamanho inválido.\n");
-        return;
+        printf("Tamanho invalido.\n");
+        return 0;
     }
 
     // Verificar se o processo já tem memória alocada
     for (int i = 0; i < num_blocos; i++) {
         if (blocos_memoria[i].pid == pid) {
             printf("Processo %d ja possui memoria alocada.\n", pid);
-            return;
+            return 0;
         }
     }
 
@@ -65,7 +75,7 @@ void alocarMemoria(int pid, int tamanho) {
     }
     if (i == num_blocos) {
         printf("Memoria insuficiente para alocar %d MB.\n", tamanho);
-        return;
+        return 0;
     }
 
     // Alocar
@@ -77,7 +87,7 @@ void alocarMemoria(int pid, int tamanho) {
         // Inserir novo bloco após o atual
         if (num_blocos >= MAX_BLOCOS) {
             printf("Erro: numero maximo de blocos atingido.\n");
-            return;
+            return 0;
         }
         // Desloca para abrir espaço
         for (int j = num_blocos; j > i + 1; j--) {
@@ -95,12 +105,14 @@ void alocarMemoria(int pid, int tamanho) {
         num_blocos++;
     }
     printf("Alocado %d MB para o processo %d.\n", tamanho, pid);
+    return 1;
 }
 
 /**
  * Libera a memória alocada para um processo.
+ * Retorna 1 se havia memória para liberar, 0 se o processo não tinha nenhuma.
  */
-void liberarMemoria(int pid) {
+int liberarMemoria(int pid) {
     int encontrou = 0;
     for (int i = 0; i < num_blocos; i++) {
         if (blocos_memoria[i].pid == pid) {
@@ -109,11 +121,10 @@ void liberarMemoria(int pid) {
             printf("Memoria do processo %d liberada.\n", pid);
         }
     }
-    if (!encontrou) {
-        printf("Processo %d nao possui memoria alocada.\n", pid);
-    } else {
+    if (encontrou) {
         mesclarBlocos();
     }
+    return encontrou;
 }
 
 /**

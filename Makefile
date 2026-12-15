@@ -17,7 +17,7 @@ $(BIN): main.o $(MODULOS)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 tests/test_unidade: tests/test_unidade.c $(MODULOS)
-	$(CC) $(CFLAGS) -I. -o $@ $^
+	$(CC) $(CFLAGS) -I. -o $@ $^ -lm
 
 test: $(BIN) tests/test_unidade
 	./tests/test_unidade

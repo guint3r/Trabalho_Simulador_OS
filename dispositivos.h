@@ -15,8 +15,9 @@ typedef struct {
 extern Dispositivo dispositivos[NUM_DISPOSITIVOS];
 
 void inicializarDispositivos();
-void solicitarDispositivo(int pid, int id_dispositivo);
+int solicitarDispositivo(int pid, int id_dispositivo);
 void liberarDispositivo(int id_dispositivo);
+void liberarDispositivosDoProcesso(int pid);
 void exibirDispositivos();
 
 #endif

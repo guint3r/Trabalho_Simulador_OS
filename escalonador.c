@@ -2,7 +2,6 @@
 #include <string.h>
 #include "escalonador.h"
 #include "processos.h"
-#include "utils.h"
 
 // Variáveis globais para estatísticas (acessíveis pelo módulo de estatísticas)
 double tempo_medio_espera = 0.0;
@@ -28,8 +27,11 @@ static void calcularEstatisticas(Processo *executados[], int count, int tempo_to
     for (int i = 0; i < count; i++) {
         Processo *p = executados[i];
         if (p->estado == TERMINATED) {
-            soma_espera += (p->tempo_inicio - p->tempo_chegada);
-            soma_retorno += (p->tempo_fim - p->tempo_chegada);
+            // Retorno = fim - chegada; espera = retorno - tempo executando.
+            // (Vale para FCFS e Round Robin: no RR o processo espera várias vezes.)
+            int retorno = p->tempo_fim - p->tempo_chegada;
+            soma_espera += retorno - p->tempo_execucao;
+            soma_retorno += retorno;
             terminados++;
         }
     }
@@ -66,7 +68,6 @@ void escalonarFCFS() {
 
     if (qtd == 0) {
         printf("Nenhum processo no estado READY para escalonar.\n");
-        pausar();
         return;
     }
 
@@ -97,8 +98,8 @@ void escalonarFCFS() {
                p->pid, p->nome, p->tempo_execucao);
         tempo_atual += p->tempo_execucao;
         p->tempo_fim = tempo_atual;
-        p->estado = TERMINATED;
         printf("Processo %d finalizado no instante %d\n", p->pid, tempo_atual);
+        finalizarProcesso(p);
     }
 
     // Calcular estatísticas
@@ -107,7 +108,6 @@ void escalonarFCFS() {
     printf("Tempo medio de espera: %.2f\n", tempo_medio_espera);
     printf("Tempo medio de retorno: %.2f\n", tempo_medio_retorno);
     printf("Throughput: %.4f processos/unidade\n", throughput);
-    pausar();
 }
 
 /**
@@ -117,7 +117,6 @@ void escalonarFCFS() {
 void escalonarRoundRobin(int quantum) {
     if (quantum <= 0) {
         printf("Quantum deve ser positivo.\n");
-        pausar();
         return;
     }
 
@@ -132,7 +131,6 @@ void escalonarRoundRobin(int quantum) {
 
     if (qtd == 0) {
         printf("Nenhum processo no estado READY para escalonar.\n");
-        pausar();
         return;
     }
 
@@ -161,7 +159,7 @@ void escalonarRoundRobin(int quantum) {
     }
 
     int terminados = 0;
-    int primeiro = 1; // indica se é a primeira execução de cada processo
+    int ja_executou[MAX_PROCESSOS] = {0}; // marca a primeira execução de cada processo
 
     // Fila circular: usamos índice (fila[0..qtd-1])
     int fila[MAX_PROCESSOS];
@@ -173,10 +171,10 @@ void escalonarRoundRobin(int quantum) {
         int idx = fila[head];
         Processo *p = prontos[idx];
 
-        // Se é a primeira vez que executa, marca início
-        if (primeiro) {
+        // Se é a primeira vez que este processo executa, marca o início
+        if (!ja_executou[idx]) {
             p->tempo_inicio = tempo_atual;
-            primeiro = 0;
+            ja_executou[idx] = 1;
         }
 
         // Determinar quanto executar
@@ -189,9 +187,9 @@ void escalonarRoundRobin(int quantum) {
 
         if (restante[idx] == 0) {
             // Processo terminou
-            p->estado = TERMINATED;
             p->tempo_fim = tempo_atual;
             printf("Processo %d finalizado no instante %d\n", p->pid, tempo_atual);
+            finalizarProcesso(p);
             terminados++;
             // Remover da fila: deslocar os elementos seguintes
             for (int i = head; i < count - 1; i++) {
@@ -217,5 +215,4 @@ void escalonarRoundRobin(int quantum) {
     printf("Tempo medio de espera: %.2f\n", tempo_medio_espera);
     printf("Tempo medio de retorno: %.2f\n", tempo_medio_retorno);
     printf("Throughput: %.4f processos/unidade\n", throughput);
-    pausar();
 }

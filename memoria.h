@@ -13,8 +13,8 @@ extern BlocoMemoria blocos_memoria[100];
 extern int num_blocos;
 
 void inicializarMemoria();
-void alocarMemoria(int pid, int tamanho);
-void liberarMemoria(int pid);
+int alocarMemoria(int pid, int tamanho);
+int liberarMemoria(int pid);
 void exibirMapaMemoria();
 
 #endif

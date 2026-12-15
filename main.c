@@ -8,13 +8,6 @@
 #include "arquivos.h"
 #include "utils.h"
 
-// Variáveis globais para estatísticas (declaradas em escalonador.c)
-extern double tempo_medio_espera;
-extern double tempo_medio_retorno;
-extern double throughput;
-extern int total_processos_escalonados;
-extern int tempo_total_simulacao;
-
 /**
  * Exibe o menu principal e retorna a opção escolhida.
  */
@@ -32,8 +25,7 @@ int menu() {
     printf("7 - Estatisticas\n");
     printf("0 - Sair\n");
     printf("Escolha: ");
-    scanf("%d", &opcao);
-    limparBuffer();
+    opcao = lerInteiro();
     return opcao;
 }
 
@@ -50,41 +42,34 @@ void submenuProcessos() {
         printf("4 - Exibir Tabela\n");
         printf("0 - Voltar\n");
         printf("Escolha: ");
-        scanf("%d", &opcao);
-        limparBuffer();
+        opcao = lerInteiro();
 
         switch (opcao) {
             case 1: {
                 char nome[30];
                 int prioridade, tempo;
                 printf("Nome do processo: ");
-                fgets(nome, sizeof(nome), stdin);
-                nome[strcspn(nome, "\n")] = '\0'; // remove newline
+                lerTexto(nome, sizeof(nome));
                 printf("Prioridade (0-10): ");
-                scanf("%d", &prioridade);
-                limparBuffer();
+                prioridade = lerInteiro();
                 printf("Tempo de execucao: ");
-                scanf("%d", &tempo);
-                limparBuffer();
+                tempo = lerInteiro();
                 criarProcesso(nome, prioridade, tempo);
                 break;
             }
             case 2: {
                 int pid;
                 printf("PID do processo a encerrar: ");
-                scanf("%d", &pid);
-                limparBuffer();
+                pid = lerInteiro();
                 encerrarProcesso(pid);
                 break;
             }
             case 3: {
                 int pid, estado_int;
                 printf("PID do processo: ");
-                scanf("%d", &pid);
-                limparBuffer();
+                pid = lerInteiro();
                 printf("Novo estado (0=NEW, 1=READY, 2=RUNNING, 3=WAITING, 4=TERMINATED): ");
-                scanf("%d", &estado_int);
-                limparBuffer();
+                estado_int = lerInteiro();
                 if (estado_int < 0 || estado_int > 4) {
                     printf("Estado invalido.\n");
                 } else {
@@ -98,7 +83,7 @@ void submenuProcessos() {
             case 0:
                 break;
             default:
-                printf("Opção invalida.\n");
+                printf("Opcao invalida.\n");
         }
         if (opcao != 0) pausar();
     } while (opcao != 0);
@@ -114,8 +99,7 @@ void submenuEscalonador() {
     printf("2 - Round Robin\n");
     printf("0 - Voltar\n");
     printf("Escolha: ");
-    scanf("%d", &opcao);
-    limparBuffer();
+    opcao = lerInteiro();
 
     switch (opcao) {
         case 1:
@@ -124,8 +108,7 @@ void submenuEscalonador() {
         case 2: {
             int quantum;
             printf("Informe o quantum: ");
-            scanf("%d", &quantum);
-            limparBuffer();
+            quantum = lerInteiro();
             escalonarRoundRobin(quantum);
             break;
         }
@@ -134,6 +117,7 @@ void submenuEscalonador() {
         default:
             printf("Opcao invalida.\n");
     }
+    if (opcao != 0) pausar();
 }
 
 /**
@@ -148,15 +132,13 @@ void submenuMemoria() {
         printf("3 - Exibir mapa de memoria\n");
         printf("0 - Voltar\n");
         printf("Escolha: ");
-        scanf("%d", &opcao);
-        limparBuffer();
+        opcao = lerInteiro();
 
         switch (opcao) {
             case 1: {
                 int pid, tamanho;
                 printf("PID do processo: ");
-                scanf("%d", &pid);
-                limparBuffer();
+                pid = lerInteiro();
                 // Verifica se o processo existe
                 Processo *p;
                 if (!obterProcessoPorPID(pid, &p)) {
@@ -164,17 +146,17 @@ void submenuMemoria() {
                     break;
                 }
                 printf("Tamanho a alocar (MB): ");
-                scanf("%d", &tamanho);
-                limparBuffer();
+                tamanho = lerInteiro();
                 alocarMemoria(pid, tamanho);
                 break;
             }
             case 2: {
                 int pid;
                 printf("PID do processo: ");
-                scanf("%d", &pid);
-                limparBuffer();
-                liberarMemoria(pid);
+                pid = lerInteiro();
+                if (!liberarMemoria(pid)) {
+                    printf("Processo %d nao possui memoria alocada.\n", pid);
+                }
                 break;
             }
             case 3:
@@ -201,31 +183,22 @@ void submenuDispositivos() {
         printf("3 - Exibir situacao\n");
         printf("0 - Voltar\n");
         printf("Escolha: ");
-        scanf("%d", &opcao);
-        limparBuffer();
+        opcao = lerInteiro();
 
         switch (opcao) {
             case 1: {
                 int pid, id;
                 printf("PID do processo: ");
-                scanf("%d", &pid);
-                limparBuffer();
+                pid = lerInteiro();
                 printf("ID do dispositivo (0=Impressora, 1=Scanner, 2=Disco): ");
-                scanf("%d", &id);
-                limparBuffer();
-                Processo *p;
-                if (!obterProcessoPorPID(pid, &p)) {
-                    printf("Processo nao encontrado.\n");
-                    break;
-                }
+                id = lerInteiro();
                 solicitarDispositivo(pid, id);
                 break;
             }
             case 2: {
                 int id;
                 printf("ID do dispositivo a liberar (0=Impressora, 1=Scanner, 2=Disco): ");
-                scanf("%d", &id);
-                limparBuffer();
+                id = lerInteiro();
                 liberarDispositivo(id);
                 break;
             }
@@ -254,27 +227,23 @@ void submenuArquivos() {
         printf("4 - Buscar arquivo\n");
         printf("0 - Voltar\n");
         printf("Escolha: ");
-        scanf("%d", &opcao);
-        limparBuffer();
+        opcao = lerInteiro();
 
         switch (opcao) {
             case 1: {
                 char nome[30];
                 int tamanho;
                 printf("Nome do arquivo: ");
-                fgets(nome, sizeof(nome), stdin);
-                nome[strcspn(nome, "\n")] = '\0';
+                lerTexto(nome, sizeof(nome));
                 printf("Tamanho (KB): ");
-                scanf("%d", &tamanho);
-                limparBuffer();
+                tamanho = lerInteiro();
                 criarArquivo(nome, tamanho);
                 break;
             }
             case 2: {
                 char nome[30];
                 printf("Nome do arquivo a remover: ");
-                fgets(nome, sizeof(nome), stdin);
-                nome[strcspn(nome, "\n")] = '\0';
+                lerTexto(nome, sizeof(nome));
                 removerArquivo(nome);
                 break;
             }
@@ -284,8 +253,7 @@ void submenuArquivos() {
             case 4: {
                 char nome[30];
                 printf("Nome do arquivo a buscar: ");
-                fgets(nome, sizeof(nome), stdin);
-                nome[strcspn(nome, "\n")] = '\0';
+                lerTexto(nome, sizeof(nome));
                 buscarArquivo(nome);
                 break;
             }
