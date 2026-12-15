@@ -1,0 +1,46 @@
+# Project: simulador
+# Makefile created by Dev-C++ 5.11
+
+CPP      = g++.exe
+CC       = gcc.exe
+WINDRES  = windres.exe
+OBJ      = main.o utils.o processos.o escalonador.o memoria.o dispositivos.o arquivos.o
+LINKOBJ  = main.o utils.o processos.o escalonador.o memoria.o dispositivos.o arquivos.o
+LIBS     = -L"C:/Program Files (x86)/Dev-Cpp/MinGW64/lib" -L"C:/Program Files (x86)/Dev-Cpp/MinGW64/x86_64-w64-mingw32/lib" -static-libgcc
+INCS     = -I"C:/Program Files (x86)/Dev-Cpp/MinGW64/include" -I"C:/Program Files (x86)/Dev-Cpp/MinGW64/x86_64-w64-mingw32/include" -I"C:/Program Files (x86)/Dev-Cpp/MinGW64/lib/gcc/x86_64-w64-mingw32/4.9.2/include"
+CXXINCS  = -I"C:/Program Files (x86)/Dev-Cpp/MinGW64/include" -I"C:/Program Files (x86)/Dev-Cpp/MinGW64/x86_64-w64-mingw32/include" -I"C:/Program Files (x86)/Dev-Cpp/MinGW64/lib/gcc/x86_64-w64-mingw32/4.9.2/include" -I"C:/Program Files (x86)/Dev-Cpp/MinGW64/lib/gcc/x86_64-w64-mingw32/4.9.2/include/c++"
+BIN      = simulador.exe
+CXXFLAGS = $(CXXINCS) -std=c99 -std=c99
+CFLAGS   = $(INCS) -std=c99
+RM       = rm.exe -f
+
+.PHONY: all all-before all-after clean clean-custom
+
+all: all-before $(BIN) all-after
+
+clean: clean-custom
+	${RM} $(OBJ) $(BIN)
+
+$(BIN): $(OBJ)
+	$(CC) $(LINKOBJ) -o $(BIN) $(LIBS)
+
+main.o: main.c
+	$(CC) -c main.c -o main.o $(CFLAGS)
+
+utils.o: utils.c
+	$(CC) -c utils.c -o utils.o $(CFLAGS)
+
+processos.o: processos.c
+	$(CC) -c processos.c -o processos.o $(CFLAGS)
+
+escalonador.o: escalonador.c
+	$(CC) -c escalonador.c -o escalonador.o $(CFLAGS)
+
+memoria.o: memoria.c
+	$(CC) -c memoria.c -o memoria.o $(CFLAGS)
+
+dispositivos.o: dispositivos.c
+	$(CC) -c dispositivos.c -o dispositivos.o $(CFLAGS)
+
+arquivos.o: arquivos.c
+	$(CC) -c arquivos.c -o arquivos.o $(CFLAGS)

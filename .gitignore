@@ -1,0 +1,11 @@
+# Binários e objetos gerados na compilação
+*.o
+*.exe
+simulador
+tests/test_unidade
+
+# Arquivos temporários dos testes
+*.tmp
+
+# Estado do editor do Dev-C++
+*.layout
