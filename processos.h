@@ -14,7 +14,7 @@ typedef enum {
 typedef struct {
     int pid;
     char nome[30];
-    int prioridade;         // 0 a 10 (maior valor = maior prioridade, apenas para exibição)
+    int prioridade;         // 0 a 10 (maior valor = maior prioridade; usada no escalonamento por prioridade)
     int tempo_execucao;     // em unidades de tempo
     EstadoProcesso estado;
     int tempo_chegada;      // instante em que ficou pronto (para estatísticas)

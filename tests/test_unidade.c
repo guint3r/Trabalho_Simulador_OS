@@ -50,10 +50,20 @@ static void alimentarEntrada(const char *texto) {
     freopen(ARQUIVO_ENTRADA, "r", stdin);
 }
 
-static int criarPronto(char *nome, int tempo) {
-    int pid = criarProcesso(nome, 5, tempo);
+static int criarProntoComPrioridade(char *nome, int prioridade, int tempo) {
+    int pid = criarProcesso(nome, prioridade, tempo);
     alterarEstadoProcesso(pid, READY);
     return pid;
+}
+
+static int criarPronto(char *nome, int tempo) {
+    return criarProntoComPrioridade(nome, 5, tempo);
+}
+
+static int inicioDe(int pid) {
+    Processo *p;
+    obterProcessoPorPID(pid, &p);
+    return p->tempo_inicio;
 }
 
 static int memoriaDoProcesso(int pid) {
@@ -108,6 +118,75 @@ static void teste_fcfs_calcula_espera_e_retorno(void) {
     VERIFICA(PROXIMO(tempo_medio_espera, 8.33));
     VERIFICA(PROXIMO(tempo_medio_retorno, 16.00));
     VERIFICA(tempo_total_simulacao == 23);
+}
+
+/* SJF com A=10, B=5, C=8: ordem B(0-5) C(5-13) A(13-23).
+ * Espera: B=0, C=5, A=13 -> 18/3 = 6.00; retorno: 5, 13, 23 -> 41/3 = 13.67 */
+static void teste_sjf_executa_o_mais_curto_primeiro(void) {
+    reiniciar();
+    int a = criarPronto("A", 10);
+    int b = criarPronto("B", 5);
+    int c = criarPronto("C", 8);
+    escalonarSJF();
+    VERIFICA(inicioDe(b) == 0);
+    VERIFICA(inicioDe(c) == 5);
+    VERIFICA(inicioDe(a) == 13);
+    VERIFICA(PROXIMO(tempo_medio_espera, 6.00));
+    VERIFICA(PROXIMO(tempo_medio_retorno, 13.67));
+    VERIFICA(tempo_total_simulacao == 23);
+}
+
+/* Empate no tempo (A=5 e C=5): vai primeiro quem foi criado antes.
+ * Ordem: B(0-3) A(3-8) C(8-13) */
+static void teste_sjf_desempata_pela_ordem_de_criacao(void) {
+    reiniciar();
+    int a = criarPronto("A", 5);
+    int b = criarPronto("B", 3);
+    int c = criarPronto("C", 5);
+    escalonarSJF();
+    VERIFICA(inicioDe(b) == 0);
+    VERIFICA(inicioDe(a) == 3);
+    VERIFICA(inicioDe(c) == 8);
+}
+
+/* O processo NEW é o mais curto, mas não está READY: não pode executar. */
+static void teste_sjf_ignora_processos_que_nao_estao_prontos(void) {
+    reiniciar();
+    int novo = criarProcesso("N", 5, 1);
+    int pronto = criarPronto("P", 4);
+    escalonarSJF();
+    VERIFICA(estadoDe(novo) == NEW);
+    VERIFICA(estadoDe(pronto) == TERMINATED);
+    VERIFICA(tempo_total_simulacao == 4);
+}
+
+/* Prioridade (maior número = mais prioritário):
+ * A(prio 9, 10) B(prio 1, 5) C(prio 5, 8) -> ordem A(0-10) C(10-18) B(18-23).
+ * Espera: A=0, C=10, B=18 -> 28/3 = 9.33; retorno: 10, 18, 23 -> 51/3 = 17.00 */
+static void teste_prioridade_executa_a_maior_prioridade_primeiro(void) {
+    reiniciar();
+    int a = criarProntoComPrioridade("A", 9, 10);
+    int b = criarProntoComPrioridade("B", 1, 5);
+    int c = criarProntoComPrioridade("C", 5, 8);
+    escalonarPrioridade();
+    VERIFICA(inicioDe(a) == 0);
+    VERIFICA(inicioDe(c) == 10);
+    VERIFICA(inicioDe(b) == 18);
+    VERIFICA(PROXIMO(tempo_medio_espera, 9.33));
+    VERIFICA(PROXIMO(tempo_medio_retorno, 17.00));
+}
+
+/* Empate na prioridade (P1 e P3 = 5): vai primeiro quem foi criado antes.
+ * Ordem: P2(0-3) P1(3-7) P3(7-9) */
+static void teste_prioridade_desempata_pela_ordem_de_criacao(void) {
+    reiniciar();
+    int p1 = criarProntoComPrioridade("P1", 5, 4);
+    int p2 = criarProntoComPrioridade("P2", 7, 3);
+    int p3 = criarProntoComPrioridade("P3", 5, 2);
+    escalonarPrioridade();
+    VERIFICA(inicioDe(p2) == 0);
+    VERIFICA(inicioDe(p1) == 3);
+    VERIFICA(inicioDe(p3) == 7);
 }
 
 static void teste_escalonador_libera_recursos_dos_processos_finalizados(void) {
@@ -336,6 +415,11 @@ int main(void) {
     Teste testes[] = {
         TESTE(teste_round_robin_calcula_espera_de_cada_processo),
         TESTE(teste_fcfs_calcula_espera_e_retorno),
+        TESTE(teste_sjf_executa_o_mais_curto_primeiro),
+        TESTE(teste_sjf_desempata_pela_ordem_de_criacao),
+        TESTE(teste_sjf_ignora_processos_que_nao_estao_prontos),
+        TESTE(teste_prioridade_executa_a_maior_prioridade_primeiro),
+        TESTE(teste_prioridade_desempata_pela_ordem_de_criacao),
         TESTE(teste_escalonador_libera_recursos_dos_processos_finalizados),
         TESTE(teste_encerrar_processo_libera_memoria),
         TESTE(teste_encerrar_processo_passa_dispositivo_ao_proximo_da_fila),

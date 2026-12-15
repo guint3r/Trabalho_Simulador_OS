@@ -50,7 +50,7 @@ void submenuProcessos() {
                 int prioridade, tempo;
                 printf("Nome do processo: ");
                 lerTexto(nome, sizeof(nome));
-                printf("Prioridade (0-10): ");
+                printf("Prioridade (0-10, maior = mais prioritario): ");
                 prioridade = lerInteiro();
                 printf("Tempo de execucao: ");
                 tempo = lerInteiro();
@@ -97,6 +97,8 @@ void submenuEscalonador() {
     printf("\n--- Escalonador ---\n");
     printf("1 - FCFS\n");
     printf("2 - Round Robin\n");
+    printf("3 - SJF (menor tempo primeiro)\n");
+    printf("4 - Prioridade (maior primeiro)\n");
     printf("0 - Voltar\n");
     printf("Escolha: ");
     opcao = lerInteiro();
@@ -112,6 +114,12 @@ void submenuEscalonador() {
             escalonarRoundRobin(quantum);
             break;
         }
+        case 3:
+            escalonarSJF();
+            break;
+        case 4:
+            escalonarPrioridade();
+            break;
         case 0:
             break;
         default:

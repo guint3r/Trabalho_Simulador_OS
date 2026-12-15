@@ -9,6 +9,8 @@ extern int total_processos_escalonados;
 extern int tempo_total_simulacao;
 
 void escalonarFCFS();
+void escalonarSJF();
+void escalonarPrioridade();
 void escalonarRoundRobin(int quantum);
 
 #endif

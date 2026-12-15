@@ -11,6 +11,67 @@ int total_processos_escalonados = 0;
 int tempo_total_simulacao = 0;
 
 /**
+ * Critério de ordenação da fila de prontos.
+ * Retorna 1 se o processo "a" deve executar antes do processo "b".
+ */
+typedef int (*Criterio)(const Processo *a, const Processo *b);
+
+/* FCFS: quem foi criado primeiro (menor PID) executa primeiro. */
+static int porOrdemDeCriacao(const Processo *a, const Processo *b) {
+    return a->pid < b->pid;
+}
+
+/* SJF: menor tempo de execução primeiro; empate -> ordem de criação. */
+static int porMenorTempo(const Processo *a, const Processo *b) {
+    if (a->tempo_execucao != b->tempo_execucao) {
+        return a->tempo_execucao < b->tempo_execucao;
+    }
+    return a->pid < b->pid;
+}
+
+/* Prioridade: maior número = maior prioridade; empate -> ordem de criação. */
+static int porMaiorPrioridade(const Processo *a, const Processo *b) {
+    if (a->prioridade != b->prioridade) {
+        return a->prioridade > b->prioridade;
+    }
+    return a->pid < b->pid;
+}
+
+/**
+ * Ordena o vetor de processos segundo o critério (ordenação por inserção).
+ */
+static void ordenar(Processo *v[], int n, Criterio vemAntes) {
+    for (int i = 1; i < n; i++) {
+        Processo *atual = v[i];
+        int j = i - 1;
+        while (j >= 0 && vemAntes(atual, v[j])) {
+            v[j + 1] = v[j];
+            j--;
+        }
+        v[j + 1] = atual;
+    }
+}
+
+/**
+ * Coloca em "prontos" os processos no estado READY, ordenados pelo critério,
+ * e marca a chegada de todos no instante 0.
+ * Retorna quantos processos foram encontrados.
+ */
+static int coletarProntos(Processo *prontos[], Criterio criterio) {
+    int qtd = 0;
+    for (int i = 0; i < num_processos; i++) {
+        if (processos[i].estado == READY) {
+            prontos[qtd++] = &processos[i];
+        }
+    }
+    ordenar(prontos, qtd, criterio);
+    for (int i = 0; i < qtd; i++) {
+        prontos[i]->tempo_chegada = 0;
+    }
+    return qtd;
+}
+
+/**
  * Função auxiliar que calcula estatísticas após a simulação.
  * Recebe um vetor de processos (ponteiros) que foram executados e o número.
  */
@@ -28,7 +89,7 @@ static void calcularEstatisticas(Processo *executados[], int count, int tempo_to
         Processo *p = executados[i];
         if (p->estado == TERMINATED) {
             // Retorno = fim - chegada; espera = retorno - tempo executando.
-            // (Vale para FCFS e Round Robin: no RR o processo espera várias vezes.)
+            // (Vale para todos os algoritmos: no RR o processo espera várias vezes.)
             int retorno = p->tempo_fim - p->tempo_chegada;
             soma_espera += retorno - p->tempo_execucao;
             soma_retorno += retorno;
@@ -53,61 +114,70 @@ static void calcularEstatisticas(Processo *executados[], int count, int tempo_to
 }
 
 /**
- * Escalonamento FCFS (First-Come, First-Served).
- * Executa os processos em ordem de criação (PID crescente) que estiverem READY.
+ * Exibe o resultado da última simulação.
  */
-void escalonarFCFS() {
-    // Coletar processos prontos (READY) ordenados por PID (criação)
-    Processo *prontos[MAX_PROCESSOS];
-    int qtd = 0;
-    for (int i = 0; i < num_processos; i++) {
-        if (processos[i].estado == READY) {
-            prontos[qtd++] = &processos[i];
-        }
-    }
+static void exibirResultado(void) {
+    printf("\nTempo total de simulacao: %d\n", tempo_total_simulacao);
+    printf("Tempo medio de espera: %.2f\n", tempo_medio_espera);
+    printf("Tempo medio de retorno: %.2f\n", tempo_medio_retorno);
+    printf("Throughput: %.4f processos/unidade\n", throughput);
+}
 
+/**
+ * Executa os processos READY um de cada vez, do início ao fim (sem preempção),
+ * na ordem definida pelo critério. Base do FCFS, do SJF e da Prioridade.
+ */
+static void executarEmSequencia(const char *titulo, Criterio criterio) {
+    Processo *prontos[MAX_PROCESSOS];
+    int qtd = coletarProntos(prontos, criterio);
     if (qtd == 0) {
         printf("Nenhum processo no estado READY para escalonar.\n");
         return;
     }
 
-    // Ordenar por PID (ordem de criação) - simples bolha
-    for (int i = 0; i < qtd - 1; i++) {
-        for (int j = i + 1; j < qtd; j++) {
-            if (prontos[i]->pid > prontos[j]->pid) {
-                Processo *aux = prontos[i];
-                prontos[i] = prontos[j];
-                prontos[j] = aux;
-            }
-        }
-    }
-
-    printf("\n--- Escalonamento FCFS ---\n");
+    printf("\n--- Escalonamento %s ---\n", titulo);
     int tempo_atual = 0;
-    // Definir tempos de chegada (todos chegam no instante 0, pois estão READY)
-    for (int i = 0; i < qtd; i++) {
-        prontos[i]->tempo_chegada = 0;
-    }
-
-    // Executar cada processo
     for (int i = 0; i < qtd; i++) {
         Processo *p = prontos[i];
         p->estado = RUNNING;
         p->tempo_inicio = tempo_atual;
-        printf("Executando Processo %d (%s) por %d unidades de tempo\n",
-               p->pid, p->nome, p->tempo_execucao);
+        printf("Executando Processo %d (%s, prioridade %d) por %d unidades de tempo\n",
+               p->pid, p->nome, p->prioridade, p->tempo_execucao);
         tempo_atual += p->tempo_execucao;
         p->tempo_fim = tempo_atual;
         printf("Processo %d finalizado no instante %d\n", p->pid, tempo_atual);
         finalizarProcesso(p);
     }
 
-    // Calcular estatísticas
     calcularEstatisticas(prontos, qtd, tempo_atual);
-    printf("\nTempo total de simulacao: %d\n", tempo_atual);
-    printf("Tempo medio de espera: %.2f\n", tempo_medio_espera);
-    printf("Tempo medio de retorno: %.2f\n", tempo_medio_retorno);
-    printf("Throughput: %.4f processos/unidade\n", throughput);
+    exibirResultado();
+}
+
+/**
+ * Escalonamento FCFS (First-Come, First-Served).
+ * Executa os processos READY em ordem de criação (PID crescente).
+ */
+void escalonarFCFS() {
+    executarEmSequencia("FCFS", porOrdemDeCriacao);
+}
+
+/**
+ * Escalonamento SJF (Shortest Job First), não preemptivo.
+ * Executa primeiro o processo READY com menor tempo de execução.
+ * Como todos chegam no instante 0, o resultado é o mesmo da versão
+ * preemptiva (SRTF).
+ */
+void escalonarSJF() {
+    executarEmSequencia("SJF (menor tempo primeiro)", porMenorTempo);
+}
+
+/**
+ * Escalonamento por Prioridade, não preemptivo.
+ * Executa primeiro o processo READY com maior prioridade (0 a 10).
+ * Como todos chegam no instante 0, o resultado é o mesmo da versão preemptiva.
+ */
+void escalonarPrioridade() {
+    executarEmSequencia("por Prioridade (maior primeiro)", porMaiorPrioridade);
 }
 
 /**
@@ -120,37 +190,16 @@ void escalonarRoundRobin(int quantum) {
         return;
     }
 
-    // Coletar processos prontos
+    // Coletar processos prontos, na ordem de criação
     Processo *prontos[MAX_PROCESSOS];
-    int qtd = 0;
-    for (int i = 0; i < num_processos; i++) {
-        if (processos[i].estado == READY) {
-            prontos[qtd++] = &processos[i];
-        }
-    }
-
+    int qtd = coletarProntos(prontos, porOrdemDeCriacao);
     if (qtd == 0) {
         printf("Nenhum processo no estado READY para escalonar.\n");
         return;
     }
 
-    // Ordenar por PID para definir ordem inicial
-    for (int i = 0; i < qtd - 1; i++) {
-        for (int j = i + 1; j < qtd; j++) {
-            if (prontos[i]->pid > prontos[j]->pid) {
-                Processo *aux = prontos[i];
-                prontos[i] = prontos[j];
-                prontos[j] = aux;
-            }
-        }
-    }
-
     printf("\n--- Escalonamento Round Robin (quantum = %d) ---\n", quantum);
     int tempo_atual = 0;
-    // Todos chegam no instante 0
-    for (int i = 0; i < qtd; i++) {
-        prontos[i]->tempo_chegada = 0;
-    }
 
     // Guardar o tempo restante de cada processo (cópia do tempo_execucao)
     int restante[MAX_PROCESSOS];
@@ -158,7 +207,6 @@ void escalonarRoundRobin(int quantum) {
         restante[i] = prontos[i]->tempo_execucao;
     }
 
-    int terminados = 0;
     int ja_executou[MAX_PROCESSOS] = {0}; // marca a primeira execução de cada processo
 
     // Fila circular: usamos índice (fila[0..qtd-1])
@@ -190,7 +238,6 @@ void escalonarRoundRobin(int quantum) {
             p->tempo_fim = tempo_atual;
             printf("Processo %d finalizado no instante %d\n", p->pid, tempo_atual);
             finalizarProcesso(p);
-            terminados++;
             // Remover da fila: deslocar os elementos seguintes
             for (int i = head; i < count - 1; i++) {
                 fila[i] = fila[i + 1];
@@ -199,20 +246,11 @@ void escalonarRoundRobin(int quantum) {
             // head permanece no mesmo índice, a menos que tenha sido o último
             if (head >= count) head = 0;
         } else {
-            // Vai para o final da fila
-            // Se head não for o último, rotacionamos
-            // Avançar head
+            // Volta para a fila: o próximo da fila circular executa
             head = (head + 1) % count;
         }
-        // Pequena pausa para visualização (opcional)
-        // Podemos não pausar para não tornar a execução muito lenta
     }
 
-    // Calcular estatísticas
-    // Precisamos dos processos que foram executados (todos em prontos)
     calcularEstatisticas(prontos, qtd, tempo_atual);
-    printf("\nTempo total de simulacao: %d\n", tempo_atual);
-    printf("Tempo medio de espera: %.2f\n", tempo_medio_espera);
-    printf("Tempo medio de retorno: %.2f\n", tempo_medio_retorno);
-    printf("Throughput: %.4f processos/unidade\n", throughput);
+    exibirResultado();
 }
